@@ -1,0 +1,29 @@
+[package]
+name = "the-last-riven"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+bevy = { version = "0.16.1", default-features = false, features = [
+    "std",
+    "bevy_winit",
+    "bevy_render",
+    "bevy_core_pipeline",
+    "bevy_sprite",
+    "bevy_window",
+    "x11",
+    "png",
+    "default_font",
+    "multi_threaded",
+] }
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
