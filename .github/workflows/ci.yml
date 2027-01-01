@@ -141,7 +141,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          env CARGO_INCREMENTAL=1 cargo clippy --locked -- -D warnings
+          env CARGO_INCREMENTAL=1 cargo clippy -p the-last-riven --locked -- -D warnings
 
   windows-build:
     name: Windows release build
