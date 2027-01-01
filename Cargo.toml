@@ -1,3 +1,7 @@
+[workspace]
+members = ["crates/game-rules"]
+resolver = "3"
+
 [package]
 name = "the-last-riven"
 version = "0.1.0"
@@ -5,6 +9,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+last-riven-rules = { path = "crates/game-rules" }
 bevy = { version = "0.16.1", default-features = false, features = [
     "std",
     "bevy_winit",
