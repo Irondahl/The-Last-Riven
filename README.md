@@ -39,5 +39,6 @@ cargo run
 - `docs/GAMEPLAY.md` — current gameplay decisions and design boundaries.
 - `docs/PROTOTYPE.md` — prototype scope, controls, and known limitations.
 - `src/main.rs` — current placeholder combat sandbox.
+- `crates/game-rules` — dependency-free combat rules and fast unit tests.
 
 The game is independent of the Irondahl executable and codebase. It may use established Irondahl universe lore without changing that canon.
