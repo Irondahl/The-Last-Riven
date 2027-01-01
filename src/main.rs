@@ -12,7 +12,7 @@ fn main() {
         .add_plugins(DefaultPlugins.set(WindowPlugin {
             primary_window: Some(Window {
                 title: "The Last Riven — Combat Prototype".into(),
-                resolution: (960.0, 640.0).into(),
+                resolution: (960.0_f32, 640.0_f32).into(),
                 resizable: false,
                 ..default()
             }),
@@ -247,4 +247,3 @@ fn keep_player_in_arena(mut player_query: Query<&mut Transform, With<Player>>) {
         .y
         .clamp(-ARENA_HALF_EXTENTS.y + 18.0, ARENA_HALF_EXTENTS.y - 18.0);
 }
-
