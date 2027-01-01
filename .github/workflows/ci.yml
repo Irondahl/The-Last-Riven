@@ -52,6 +52,12 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
+      - name: Set up Rust for lockfile generation
+        uses: actions-rust-lang/setup-rust-toolchain@v1.17.0
+        with:
+          toolchain: stable
+          cache: false
+
       - name: Generate dependency lockfile when needed
         shell: bash
         run: |
