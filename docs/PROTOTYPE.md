@@ -28,6 +28,8 @@ All visuals are temporary coloured rectangles. They are not an art direction dec
 
 The player retains the last movement direction when stationary. Attacks use that retained direction.
 
+The movement-direction and forward attack-hit rules have six fast, dependency-free unit tests in `crates/game-rules`.
+
 ## Current limitations
 
 - No animation, sound, HUD, menus, or final art.
