@@ -34,7 +34,7 @@ env:
 jobs:
   quality:
     name: Format and Clippy (Linux)
-    if: github.event_name != 'workflow_dispatch'
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -50,15 +50,23 @@ jobs:
           components: rustfmt, clippy
           cache: true
           cache-shared-key: last-riven-quality-v1
-          cache-save-if: ${{ github.event_name != 'pull_request' }}
+          cache-save-if: false
+
+      - name: Ensure dependency lockfile exists
+        shell: bash
+        run: |
+          if [[ ! -f Cargo.lock ]]; then
+            cargo generate-lockfile
+          fi
 
       - name: Restore incremental compilation state
         uses: actions/cache@v6
         with:
           path: target/debug/incremental
-          key: last-riven-incremental-v1-${{ runner.os }}-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/config.toml', 'rust-toolchain.toml', 'rust-toolchain') }}-${{ github.sha }}
+          key: last-riven-incremental-v1-${{ runner.os }}-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/config.toml', 'rust-toolchain.toml', 'rust-toolchain') }}-pr-${{ github.event.pull_request.number }}-${{ github.sha }}
           restore-keys: |
-            last-riven-incremental-v1-${{ runner.os }}-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/config.toml', 'rust-toolchain.toml', 'rust-toolchain') }}-
+            last-riven-incremental-v1-${{ runner.os }}-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/config.toml', 'rust-toolchain.toml', 'rust-toolchain') }}-pr-${{ github.event.pull_request.number }}-
+            last-riven-incremental-v1-${{ runner.os }}-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/config.toml', 'rust-toolchain.toml', 'rust-toolchain') }}-main-
 
       - name: Check formatting
         run: cargo fmt --all -- --check
@@ -71,7 +79,7 @@ jobs:
 
   windows-build:
     name: Windows release build
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    if: github.event_name != 'workflow_dispatch' || inputs.operation == 'build'
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -87,6 +95,21 @@ jobs:
           cache: true
           cache-shared-key: last-riven-windows-release-v1
           cache-save-if: ${{ github.event_name != 'pull_request' }}
+
+      - name: Ensure dependency lockfile exists
+        shell: bash
+        run: |
+          if [[ ! -f Cargo.lock ]]; then
+            cargo generate-lockfile
+          fi
+
+      - name: Restore Windows release compilation cache
+        uses: actions/cache@v6
+        with:
+          path: target/release
+          key: last-riven-release-v1-${{ runner.os }}-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/config.toml', 'rust-toolchain.toml', 'rust-toolchain') }}-${{ github.sha }}
+          restore-keys: |
+            last-riven-release-v1-${{ runner.os }}-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/config.toml', 'rust-toolchain.toml', 'rust-toolchain') }}-
 
       - name: Build release executable
         run: cargo build --release --locked
@@ -119,7 +142,14 @@ jobs:
           cache-shared-key: last-riven-quality-v1
           cache-save-if: true
 
-      - name: Restore incremental compilation state
+      - name: Ensure dependency lockfile exists
+        shell: bash
+        run: |
+          if [[ ! -f Cargo.lock ]]; then
+            cargo generate-lockfile
+          fi
+
+      - name: Restore main incremental compilation state
         uses: actions/cache@v6
         with:
           path: target/debug/incremental
