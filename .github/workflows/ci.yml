@@ -79,7 +79,6 @@ jobs:
 
   windows-build:
     name: Windows release build
-    if: github.event_name != 'workflow_dispatch' || inputs.operation == 'build'
     runs-on: windows-latest
     steps:
       - name: Checkout
