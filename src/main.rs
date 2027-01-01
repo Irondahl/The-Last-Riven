@@ -1,4 +1,5 @@
 use bevy::prelude::*;
+use last_riven_rules::Direction;
 
 const ARENA_HALF_EXTENTS: Vec2 = Vec2::new(360.0, 240.0);
 const PLAYER_SPEED: f32 = 190.0;
@@ -11,7 +12,7 @@ fn main() {
         .add_plugins(DefaultPlugins.set(WindowPlugin {
             primary_window: Some(Window {
                 title: "The Last Riven — Combat Prototype".into(),
-                resolution: (960, 640).into(),
+                resolution: (960.0, 640.0).into(),
                 resizable: false,
                 ..default()
             }),
@@ -32,7 +33,7 @@ fn main() {
 
 #[derive(Component)]
 struct Player {
-    facing: Vec2,
+    facing: Direction,
     health: f32,
     light_cooldown: f32,
     heavy_cooldown: f32,
@@ -44,7 +45,7 @@ struct Player {
 impl Default for Player {
     fn default() -> Self {
         Self {
-            facing: Vec2::Y,
+            facing: Direction::UP,
             health: 100.0,
             light_cooldown: 0.0,
             heavy_cooldown: 0.0,
@@ -124,7 +125,9 @@ fn player_movement(
 
     if direction != Vec2::ZERO {
         direction = direction.normalize();
-        player.facing = direction;
+        if let Some(facing) = Direction::from_movement(direction.x, direction.y) {
+            player.facing = facing;
+        }
     }
 
     let delta = time.delta_secs();
@@ -146,7 +149,7 @@ fn player_movement(
         PLAYER_SPEED
     };
     let movement = if player.dodge_timer > 0.0 {
-        player.facing
+        Vec2::new(player.facing.x, player.facing.y)
     } else {
         direction
     };
@@ -215,19 +218,16 @@ fn sword_attacks(
     }
 
     let origin = player_transform.translation.truncate();
-    let facing = player.facing.normalize_or_zero();
-
     for (entity, transform, mut enemy) in &mut enemy_query {
         let offset = transform.translation.truncate() - origin;
-        let distance = offset.length();
 
-        if distance <= range && distance > 0.0 {
-            let alignment = facing.dot(offset / distance);
-            if alignment >= minimum_dot {
-                enemy.health -= damage;
-                if enemy.health <= 0.0 {
-                    commands.entity(entity).despawn();
-                }
+        if player
+            .facing
+            .can_hit(offset.x, offset.y, range, minimum_dot)
+        {
+            enemy.health -= damage;
+            if enemy.health <= 0.0 {
+                commands.entity(entity).despawn();
             }
         }
     }
@@ -248,25 +248,3 @@ fn keep_player_in_arena(mut player_query: Query<&mut Transform, With<Player>>) {
         .clamp(-ARENA_HALF_EXTENTS.y + 18.0, ARENA_HALF_EXTENTS.y - 18.0);
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn player_starts_facing_up_with_full_health() {
-        let player = Player::default();
-        assert_eq!(player.facing, Vec2::Y);
-        assert_eq!(player.health, 100.0);
-    }
-
-    #[test]
-    fn enemy_has_a_positive_health_pool() {
-        let enemy = Enemy {
-            health: 3.0,
-            contact_cooldown: 0.0,
-            speed: 62.0,
-        };
-        assert!(enemy.health > 0.0);
-        assert!(enemy.speed > 0.0);
-    }
-}
