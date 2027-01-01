@@ -28,7 +28,7 @@ Early combat prototype foundation. The current build is a placeholder arena used
 
 ## Build
 
-Requires a current stable Rust toolchain.
+Requires a current stable Rust toolchain and Bevy 0.20.1.
 
 ```sh
 cargo run
