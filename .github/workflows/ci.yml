@@ -141,7 +141,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          env -u CARGO_INCREMENTAL cargo clippy --all-features -- -D warnings
+          env CARGO_INCREMENTAL=1 cargo clippy --locked -- -D warnings
 
   windows-build:
     name: Windows release build
@@ -226,4 +226,4 @@ jobs:
         run: cargo test -p last-riven-rules --locked
 
       - name: Warm Clippy and dependency cache
-        run: env -u CARGO_INCREMENTAL cargo clippy --all-features -- -D warnings
+        run: env CARGO_INCREMENTAL=1 cargo clippy --locked -- -D warnings
