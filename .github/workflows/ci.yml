@@ -18,6 +18,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
+      - uses: Swatinem/rust-cache@v2
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Run tests
@@ -31,5 +32,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - name: Build release executable
         run: cargo build --release
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: the-last-riven-windows
+          path: target/release/the-last-riven.exe
+          if-no-files-found: error
+          retention-days: 14
