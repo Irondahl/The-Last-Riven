@@ -51,7 +51,7 @@ The canonical automated validation is GitHub Actions in `.github/workflows/ci.ym
 - Avoid duplicate compilation jobs and unnecessary target matrices. The jam target is Windows x86_64.
 - The Windows release artifact retention period is exactly **2 days**. Do not increase it.
 - Run formatting and Clippy in CI and produce a Windows release build for PR verification.
-- Do not add or run Rust/application test suites locally or in GitHub Actions unless the owner explicitly changes this policy. Existing test code may remain.
+- Keep gameplay rules covered by fast, dependency-free unit tests in `crates/game-rules`. Run `cargo test -p last-riven-rules --locked` in CI; do not use `cargo test --workspace` or compile the Bevy application test harness for routine validation. The owner has explicitly authorized these tests.
 - Do not claim that CI compilation proves runtime correctness, combat feel, performance under a real horde, or visual quality.
 
 The owner does not have a working desktop for local Windows playtesting. Treat CI as the build/compile environment and arrange external runtime testing when a playable Windows artifact is needed. Report exactly which checks passed and which remain unverified.
