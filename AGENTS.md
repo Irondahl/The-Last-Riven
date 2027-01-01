@@ -34,7 +34,7 @@ Do not silently change established decisions. If a proposed change materially al
 - Prefer coherent, reviewable milestone deliveries over artificial micro-PRs.
 - Inspect the current branch, related implementation, documentation, and CI state before editing.
 - Keep changes focused; do not bundle unrelated refactors.
-- Preserve the existing Rust/Bevy architecture and avoid unnecessary dependencies.
+- Use the latest stable Bevy release for new work; the current baseline is Bevy 0.20.1. Check the official migration guide before adopting a newer major Bevy release. Preserve the Rust/Bevy architecture and avoid unnecessary dependencies.
 - Keep gameplay values and content data-driven when that makes iteration simpler and safer.
 - Update the relevant documentation when actual behaviour or accepted design decisions change.
 - Do not merge pull requests or bypass the owner's review and merge process.
@@ -50,7 +50,7 @@ The canonical automated validation is GitHub Actions in `.github/workflows/ci.ym
 - Keep incremental compilation state separate from the dependency cache and use explicit restore prefixes.
 - Avoid duplicate compilation jobs and unnecessary target matrices. The jam target is Windows x86_64.
 - The Windows release artifact retention period is exactly **2 days**. Do not increase it.
-- Run formatting and Clippy in CI and produce a Windows release build for PR verification.
+- Run formatting and Clippy against the default shipped feature set in CI (do not use `--all-features`, which needlessly compiles unrelated engine subsystems), and produce a Windows release build for PR verification.
 - Keep gameplay rules covered by fast, dependency-free unit tests in `crates/game-rules`. Run `cargo test -p last-riven-rules --locked` in CI; do not use `cargo test --workspace` or compile the Bevy application test harness for routine validation. The owner has explicitly authorized these tests.
 - Do not claim that CI compilation proves runtime correctness, combat feel, performance under a real horde, or visual quality.
 
