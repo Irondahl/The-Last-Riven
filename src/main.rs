@@ -12,7 +12,7 @@ fn main() {
         .add_plugins(DefaultPlugins.set(WindowPlugin {
             primary_window: Some(Window {
                 title: "The Last Riven — Combat Prototype".into(),
-                resolution: (960.0_f32, 640.0_f32).into(),
+                resolution: (960, 640).into(),
                 resizable: false,
                 ..default()
             }),
