@@ -1,0 +1,255 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**.rs'
+      - '.github/workflows/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'AGENTS.md'
+      - 'docs/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - '**.rs'
+      - '.github/workflows/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'AGENTS.md'
+      - 'docs/**'
+  workflow_dispatch:
+    inputs:
+      target_branch:
+        description: Branch to generate and commit Cargo.lock to
+        required: true
+        default: main
+        type: string
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  persist-lockfile:
+    name: Generate and persist Cargo.lock
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    env:
+      TARGET_BRANCH: ${{ github.event_name == 'workflow_dispatch' && inputs.target_branch || github.ref_name }}
+    steps:
+      - name: Checkout target branch without write credentials
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.target_branch || github.ref_name }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up Rust for lockfile generation
+        uses: actions-rust-lang/setup-rust-toolchain@v1.17.0
+        with:
+          toolchain: stable
+          cache: false
+
+      - name: Generate dependency lockfile when needed
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! -f Cargo.lock || "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            cargo generate-lockfile
+          else
+            echo "Cargo.lock already exists; no regeneration requested."
+          fi
+
+      - name: Enable authenticated push
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.target_branch || github.ref_name }}
+          token: ${{ secrets.CI_PUSH_TOKEN }}
+          fetch-depth: 1
+          clean: false
+          persist-credentials: true
+
+      - name: Commit lockfile when changed
+        shell: bash
+        run: |
+          set -euo pipefail
+          git add Cargo.lock
+          if git diff --cached --quiet; then
+            echo "Cargo.lock is already current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [[ "${TARGET_BRANCH}" == "main" ]]; then
+            git commit -m "chore: update Cargo.lock [skip ci]"
+          else
+            git commit -m "chore: update Cargo.lock"
+          fi
+          git push origin "HEAD:${TARGET_BRANCH}"
+
+  quality:
+    name: Format and Clippy (Linux)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Install Linux native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            libwayland-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev \
+            libx11-dev \
+            libxi-dev \
+            libxcursor-dev \
+            libxrandr-dev \
+            libxinerama-dev
+
+      - name: Set up Rust
+        id: rust
+        uses: actions-rust-lang/setup-rust-toolchain@v1.17.0
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+          cache: true
+          cache-shared-key: last-riven-quality-v1
+          cache-save-if: false
+
+      - name: Ensure dependency lockfile exists
+        shell: bash
+        run: |
+          if [[ ! -f Cargo.lock ]]; then
+            cargo generate-lockfile
+          fi
+
+      - name: Restore incremental compilation state
+        uses: actions/cache@v6
+        with:
+          path: target/debug/incremental
+          key: last-riven-incremental-v1-${{ runner.os }}-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/config.toml', 'rust-toolchain.toml', 'rust-toolchain') }}-pr-${{ github.event.pull_request.number }}-${{ github.sha }}
+          restore-keys: |
+            last-riven-incremental-v1-${{ runner.os }}-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/config.toml', 'rust-toolchain.toml', 'rust-toolchain') }}-pr-${{ github.event.pull_request.number }}-
+            last-riven-incremental-v1-${{ runner.os }}-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/config.toml', 'rust-toolchain.toml', 'rust-toolchain') }}-main-
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run fast gameplay rules tests
+        run: cargo test -p last-riven-rules --locked
+
+      - name: Run Clippy
+        shell: bash
+        run: |
+          set -euo pipefail
+          env CARGO_INCREMENTAL=1 cargo clippy -p the-last-riven --locked -- -D warnings
+
+  windows-build:
+    name: Windows release build
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Set up Rust
+        id: rust
+        uses: actions-rust-lang/setup-rust-toolchain@v1.17.0
+        with:
+          toolchain: stable
+          cache: true
+          cache-shared-key: last-riven-windows-release-v1
+          cache-save-if: ${{ github.event_name != 'pull_request' }}
+
+      - name: Ensure dependency lockfile exists
+        shell: bash
+        run: |
+          if [[ ! -f Cargo.lock ]]; then
+            cargo generate-lockfile
+          fi
+
+      - name: Restore Windows release compilation cache
+        uses: actions/cache@v6
+        with:
+          path: target/release
+          key: last-riven-release-v1-${{ runner.os }}-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/config.toml', 'rust-toolchain.toml', 'rust-toolchain') }}-${{ github.sha }}
+          restore-keys: |
+            last-riven-release-v1-${{ runner.os }}-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/config.toml', 'rust-toolchain.toml', 'rust-toolchain') }}-
+
+      - name: Build release executable
+        run: cargo build --release --locked
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: the-last-riven-windows-${{ github.sha }}
+          path: target/release/the-last-riven.exe
+          if-no-files-found: error
+          retention-days: 2
+
+  warm-main-cache:
+    name: Warm main-branch Rust cache
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Install Linux native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            libwayland-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev \
+            libx11-dev \
+            libxi-dev \
+            libxcursor-dev \
+            libxrandr-dev \
+            libxinerama-dev
+
+      - name: Set up Rust
+        id: rust
+        uses: actions-rust-lang/setup-rust-toolchain@v1.17.0
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+          cache: true
+          cache-shared-key: last-riven-quality-v1
+          cache-save-if: true
+
+      - name: Ensure dependency lockfile exists
+        shell: bash
+        run: |
+          if [[ ! -f Cargo.lock ]]; then
+            cargo generate-lockfile
+          fi
+
+      - name: Restore main incremental compilation state
+        uses: actions/cache@v6
+        with:
+          path: target/debug/incremental
+          key: last-riven-incremental-v1-${{ runner.os }}-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/config.toml', 'rust-toolchain.toml', 'rust-toolchain') }}-main-${{ github.sha }}
+          restore-keys: |
+            last-riven-incremental-v1-${{ runner.os }}-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/config.toml', 'rust-toolchain.toml', 'rust-toolchain') }}-main-
+
+      - name: Run fast gameplay rules tests
+        run: cargo test -p last-riven-rules --locked
+
+      - name: Warm Clippy and dependency cache
+        run: env CARGO_INCREMENTAL=1 cargo clippy --locked -- -D warnings

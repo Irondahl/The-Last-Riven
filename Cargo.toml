@@ -1,0 +1,23 @@
+[workspace]
+members = ["crates/game-rules"]
+resolver = "3"
+
+[package]
+name = "the-last-riven"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+last-riven-rules = { path = "crates/game-rules" }
+bevy = { version = "0.20.1", default-features = false, features = ["2d"] }
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
